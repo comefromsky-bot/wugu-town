@@ -42,7 +42,7 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #views small{display:block;font-size:13px;opacity:.78}
 #views [aria-pressed=true]{background:var(--hot);color:#fff}#views [aria-pressed=true] small{opacity:.95}
 </style>
-<div id="views" hidden><button data-v="steps">石階俯瞰<small>從山上寺廟的階梯往下看小鎮</small></button><button data-v="road">旅人入村<small>外來旅人進村前看到的第一眼</small></button><button data-v="best">最美視角<small id="bestT"></small></button><button data-v="home">回到小鎮<small>平常蓋房子的角度</small></button></div>
+<div id="views" hidden><button data-v="steps">石階俯瞰<small>從山上寺廟的階梯往下看小鎮</small></button><button data-v="road">旅人入村<small>外來旅人進村前看到的第一眼</small></button><button data-v="best">最美視角<small id="bestT"></small></button><p class="who">跟著旅人走</p><div class="trio"><button data-f="0">高僧</button><button data-f="1">商人</button><button data-f="2">吟遊詩人</button></div><button data-v="home">回到小鎮<small>平常蓋房子的角度</small></button></div>
 <style>
 #tunes{position:fixed;top:62px;right:10px;width:min(310px,calc(100vw - 20px));max-height:calc(100vh - 80px);overflow-y:auto;padding:10px;border-radius:16px;background:var(--wood);box-shadow:0 4px 20px #24382e55;z-index:3}
 #tunes button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 12px;border-radius:11px;text-align:left;font-size:17px;line-height:1.3}
@@ -54,6 +54,12 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #tunes.quiet #list,#tunes.quiet label,#tunes.quiet #flow{opacity:.45}
 </style>
 <div id="tunes" hidden><button id="onoff"></button><div id="list"></div><button id="flow" hidden></button><label for="volM">音樂<input id="volM" type="range" min="0" max="100"></label><label for="volE">環境音<input id="volE" type="range" min="0" max="100"></label></div>
+<style>
+#views .who{margin:6px 14px 4px;font-size:14px;opacity:.8}#views .trio{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;padding:0 6px 6px}#views .trio button{min-height:46px;padding:4px;text-align:center;font-size:16px;background:#e6e3d2}
+#trip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:7px;border-radius:18px;background:var(--wood);box-shadow:0 3px 16px #24382e55;white-space:nowrap}
+#trip span{padding:0 6px 0 10px;font-size:16px}#trip button{min-height:46px;padding:0 14px;border-radius:12px;background:#e6e3d2;font-size:16px}#trip #tripOut{background:#b84d1c;color:#fff}
+</style>
+<div id="trip" hidden><span id="tripN"></span><button id="tripM"></button><button id="tripOut">離開</button></div>
 <div id="toast" role="status">山谷的霧正在散開…</div>
 <style>
 #tray{position:fixed;inset:auto 0 0;padding:0 0 10px;background:var(--wood);border-radius:20px 20px 0 0;box-shadow:0 -2px 18px #24382e33;transition:transform .35s}
@@ -194,12 +200,12 @@ const mat=rich(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82})
 const roofM=rich(new THREE.MeshStandardMaterial({vertexColors:true,map:tiles,bumpMap:tiles,bumpScale:2.2,roughness:.5}),1);
 const glow=new THREE.MeshBasicMaterial({vertexColors:true,map:paper});
 const land=rich(new THREE.MeshStandardMaterial({vertexColors:true,map:turf,roughness:.96}),2);
-const camD={value:30},CLEAR='{vec3 o9=instanceMatrix[3].xyz;if(max(abs(o9.x),abs(o9.z))>9.4)transformed*=smoothstep(.62,.72,distance(cameraPosition.xz,o9.xz)/camD);}';
-const leafy=(o,k,far)=>{const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,...o});m.onBeforeCompile=s=>{s.uniforms.clock=clock;s.uniforms.camD=camD;
-  s.vertexShader='uniform float clock,camD;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+const nearD={value:3.8},camD={value:30},CLEAR='{vec3 o9=instanceMatrix[3].xyz;if(max(abs(o9.x),abs(o9.z))>9.4)transformed*=smoothstep(.62,.72,distance(cameraPosition.xz,o9.xz)/camD);}';
+const leafy=(o,k,far)=>{const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,...o});m.onBeforeCompile=s=>{s.uniforms.clock=clock;s.uniforms.camD=camD;s.uniforms.nearD=nearD;
+  s.vertexShader='uniform float clock,camD,nearD;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
 vec3 o=instanceMatrix[3].xyz;transformed.x+=sin(clock*1.5+o.x*.9+o.z*.7+position.y*2.)*position.y*${k};transformed.z+=cos(clock*1.1+o.x+position.x*3.)*position.y*${k}*.6;
-${far?CLEAR:k==='.028'?'transformed*=smoothstep(2.8,3.8,distance(cameraPosition,o));':''}
+${far?CLEAR:k==='.028'?'transformed*=smoothstep(nearD*.74,nearD,distance(cameraPosition,o));':''}
 #endif`);
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};return m};
 const leafM=leafy({map:leafTex,alphaTest:.28},'.028'),bladeM=leafy({},'.22'),farLeaf=leafy({map:leafTex,alphaTest:.28},'.02',1),farBark=mat.clone();farLeaf.customProgramCacheKey=()=>'far';bladeM.customProgramCacheKey=()=>'blade';farBark.customProgramCacheKey=()=>'bark';farBark.onBeforeCompile=s=>{s.uniforms.camD=camD;s.vertexShader='uniform float camD;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CLEAR)};
@@ -685,7 +691,7 @@ function build(){const PAL=CFG.pal,fl=world==='flower';findRoad();
     q4.setFromUnitVectors(UP,V(outer(x-.4,z)-outer(x+.4,z),.8,outer(x,z-.4)-outer(x,z+.4)).normalize());m4.compose(V(x+.12*s,y0+.05,z-.12*s),q4,V(s*1.9,1,s*1.9));blob.setMatrixAt(blob.count++,m4)}
   if(M.mega)(CFG.mega||MEGA).forEach(([x,z,s],k)=>{for(const o of M.mega)put(o,x,outer(x,z),z,k*2,s)});
   for(const o of[grass,bloom,pebble,sprig,blob,...wood.flat()])o.instanceMatrix.needsUpdate=true;if(sprig.instanceColor)sprig.instanceColor.needsUpdate=true;if(bloom.instanceColor)bloom.instanceColor.needsUpdate=true;
-  pave();things(performance.now());if(scenic)goSpot(scenic.k,true)}
+  pave();things(performance.now());if(scenic&&scenic.k!=='follow')goSpot(scenic.k,true)}
 function things(now){for(const k in M)if(k!=='mega'&&k!=='temple')for(const o of M[k]){o.count=0;o.cells.length=0}steams=[];wheels=[];paths=[];vendors=[];boats=[];if(M.boat)for(let i=0;i<NN;i++)if(W[i]&&T[i]==='.'&&rnd(i,170)<.09&&[0,2].every(d=>{const j=nb(i,d);return j<0||(W[j]&&T[j]==='.')}))boats.push(i);
   const add=(k,i,r,s=1)=>{const tr=TREES.includes(T[i]),z=tr?.85+rnd(i,24)*.4:1;q4.setFromAxisAngle(UP,r*Math.PI/2+(tr?rnd(i,23)*TAU:0));m4.compose(V(wx(i)+off(i,1),topY(i)-(tr?.03:0),wz(i)+off(i,2)),q4,V(s*z,(s>1?2-s:s)*z,s*z));for(const o of M[k]){o.cells[o.count]=i;o.setMatrixAt(o.count++,m4)}};
   for(let i=0;i<NN;i++){const t=T[i];if(t==='.')continue;let s=1;const b=born.get(i);
@@ -820,7 +826,7 @@ function tourStep(dt,now){for(const o of tour)o.count=0;bardOn=false;for(const g
     x=wx(g.a);z=wz(g.a);y=topY(g.a)+.05;if(g.to>=0){const e=g.to,dx=wx(e)-x,dz=wz(e)-z;y+=(topY(e)-topY(g.a))*clamp((g.p-.25)*2,0,1);x+=dx*g.p;z+=dz*g.p;ry=Math.atan2(dx,dz)}else if(g.perf>0)ry=.5}
   let d=ry-(g.ry??ry);d=Math.atan2(Math.sin(d),Math.cos(d));g.ry=(g.ry??ry)+d*Math.min(1,dt*7);const px=x+Math.cos(g.ry)*side,pz=z-Math.sin(g.ry)*side,t=now*.001,play=g.perf>0&&!walk,v=1.3*sc;
   q4.setFromEuler(new THREE.Euler(play&&g.t===0?.1+Math.sin(t*1.1)*.1:0,g.ry+(play&&g.t===2?Math.sin(t*1.7)*.22:0),walk?Math.sin(now*.011+g.i)*.07:play&&g.t===2?Math.sin(t*3.4)*.08:0,'YXZ'));
-  m4.compose(V(px,y+(walk?Math.abs(Math.sin(now*.011+g.i))*.022:play&&g.t===2?Math.abs(Math.sin(t*3.4))*.018:0),pz),q4,V(v,v,v));GUEST[g.t].setMatrixAt(GUEST[g.t].count++,m4);
+  m4.compose(V(px,y+(walk?Math.abs(Math.sin(now*.011+g.i))*.022:play&&g.t===2?Math.abs(Math.sin(t*3.4))*.018:0),pz),q4,V(v,v,v));g.pos=V(px,y,pz);g.go=walk;g.sz=sc;if(!(scenic&&scenic.g===g&&scenic.mode==='eyes'&&!glide))GUEST[g.t].setMatrixAt(GUEST[g.t].count++,m4);
   if(g.t===1){const l=g.trail,e=l[l.length-1];if(!e||Math.hypot(e[0]-x,e[2]-z)>.04){l.push([x,y,z,ry]);if(l.length>20)l.shift()}const q=l[Math.max(0,l.length-15)];if(l.length>12){g.dy=g.dy===undefined?q[3]:g.dy+Math.atan2(Math.sin(q[3]-g.dy),Math.cos(q[3]-g.dy))*Math.min(1,dt*5);q4.setFromEuler(new THREE.Euler(walk?Math.sin(now*.01)*.035:0,g.dy,0));m4.compose(V(q[0]+Math.cos(g.dy)*side,q[1]-.005+(walk?Math.abs(Math.sin(now*.01))*.015:0),q[2]-Math.sin(g.dy)*side),q4,V(v,v,v));donkey.setMatrixAt(donkey.count++,m4)}
     if(play){const k=clamp(Math.min(g.perf*2,1),0,1);q4.setFromAxisAngle(UP,g.ry);m4.compose(V(px+Math.sin(g.ry)*.27,y-.01,pz+Math.cos(g.ry)*.27),q4,V(k,1,k));spread.setMatrixAt(spread.count++,m4)}}
   if(g.t===2&&play){bardOn=true;for(let k=0;k<4;k++){const e=(t*.38+k/4)%1,a=Math.sin(e*Math.PI)*1.5;q4.setFromEuler(new THREE.Euler(0,view.a,Math.sin(t*2+k)*.25));m4.compose(V(px+Math.sin(t*.9+k*2.2)*.16+.06,y+.42+e*.5,pz+Math.cos(t*.7+k*1.7)*.1),q4,V(a,a,a));notes.setMatrixAt(notes.count++,m4)}}}
@@ -943,16 +949,33 @@ function spot(k){const up=(x,z)=>outer(x,z);if(k==='steps'){const i=Math.min(shr
 function startGlide(){glide={p:cam.position.clone(),q:cam.quaternion.clone(),f:cam.fov,t:0}}
 function goSpot(k,quiet){const s=spot(k);if(!s)return toast('小鎮要先鋪小路，旅人才有路進村');if(!quiet)startGlide();
   if(oldTime!==null&&k!=='best'){setTime(oldTime);oldTime=null}
-  scenic={k,yaw:0,pitch:0,zoom:1,...s};fly=null;
+  scenic={k,yaw:0,pitch:0,zoom:1,...s};tripUI();fly=null;
   if(quiet)return;if(k==='best'){if(oldTime===null)oldTime=timeMode;setTime(bestOf()[1])}
   if(k==='road'){const g=guests.find(g=>g.t&&g.st===0)||guests.find(g=>g.t&&g.st===1);if(g){if(g.st===0){g.st=1;g.trail=[]}g.s=s.at+1.5}}
   document.body.classList.add('gaze');show(-1);toast('拖曳可以左右張望，點一下畫面回到小鎮',3600)}
-function leaveSpot(){if(!scenic)return;startGlide();scenic=null;if(oldTime!==null){setTime(oldTime);oldTime=null}}
+/* 跟著旅人：eyes 是他的眼睛，behind 是跟在身後 */
+const WHO=['高僧','商人','吟遊詩人'];let tripMode=recall('wugu-trip','eyes');
+function follow(g){if(oldTime!==null){setTime(oldTime);oldTime=null}startGlide();fly=null;scenic={k:'follow',g,mode:tripMode,h:g.ry||0,lift:0,yaw:0,pitch:0,zoom:1,eye:cam.position.clone(),look:g.pos.clone(),f:{x:g.pos.x,z:g.pos.z,d:13},foc:12,fov:56};track(0,true);
+  document.body.classList.add('gaze');show(-1);tripUI();toast(tripMode==='eyes'?'現在用'+WHO[g.t]+'的眼睛看村子，拖曳可以轉頭':'跟在'+WHO[g.t]+'身後，拖曳可以環顧四周',3600)}
+function followType(t){let L=guests.filter(g=>g.t===t),g=L.find(g=>g.st===1||g.st===2)||L.find(g=>g.st===3);if(!g){g=L[0];g.wait=0;tourStep(.001,performance.now());if(g.st===1&&t){g.s=Math.max(g.s,(road.length-1)*.2-15);g.trail=[];tourStep(.001,performance.now())}}if(!g.st||!g.pos)return toast('小鎮要先鋪小路，旅人才會來');follow(g)}
+function tripUI(){const on=scenic?.k==='follow';$('trip').hidden=!on;if(on){$('tripN').textContent=WHO[scenic.g.t];$('tripM').textContent=scenic.mode==='eyes'?'改成跟在身後':'改用他的眼睛'}}
+/* 停下來時，轉向最開闊、又靠近村子中心的方向 */
+function openView(p){let best=0,top=-9;const mid=Math.atan2(-p.x,-p.z);for(let k=0;k<20;k++){const a=k/20*TAU;let n=0;for(let d=.6;d<7;d+=.35){const x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d,far=Math.max(Math.abs(x),Math.abs(z)),i=far<9?at(Math.floor(x+N/2),Math.floor(z+N/2)):-1,t=i>=0?T[i]:'.';if(outer(x,z)>p.y+.45||TREES.includes(t)||'hbtdwkqps'.includes(t))break;n=d}const s=n+Math.cos(a-mid)*1.6;if(s>top){top=s;best=a}}return best}
+function track(dt,snap){const c=scenic,g=c.g,p=g.pos;if(!g.st){toast(g.t?WHO[g.t]+'離開村子，繼續旅行去了':'高僧回到寺廟了');gaze(false);return}
+  if(!ptr.size){const k=1-Math.min(1,dt*.45);c.yaw*=k;c.pitch*=k}
+  const turn=(t,v)=>{const d=Math.atan2(Math.sin(t-c.h),Math.cos(t-c.h));c.h+=snap?d:d*Math.min(1,dt*v)};
+  if(!g.go&&g.perf>0){if(c.mode==='behind'){if(!calm)c.h+=dt*.3}else{c.rest??=openView(p);turn(c.rest+Math.sin(g.perf*.55)*.4,1.1)}}else if(c.rest=null,1)turn(g.ry,c.mode==='eyes'?2.2:1.7);
+  const e=c.mode==='eyes',a=c.h+(e?0:c.yaw),sx=Math.sin(a),sz=Math.cos(a),bob=e&&g.go&&!calm?Math.abs(Math.sin(performance.now()*.0055+g.i))*.014:0,E=V(0,0,0),L=V(0,0,0);
+  if(e){E.set(p.x+sx*.05,p.y+.6+bob,p.z+sz*.05);L.set(E.x+sx*5,E.y-.62,E.z+sz*5)}
+  else{const bk=g.t===1?2.7:2,x=p.x-sx*bk,z=p.z-sz*bk,i=Math.max(Math.abs(x),Math.abs(z))<9?at(Math.floor(x+N/2),Math.floor(z+N/2)):-1,t=i>=0?T[i]:'.',up='hbtdwkq'.includes(t)?1.15:TREES.includes(t)?.5:0;c.lift+=(up-c.lift)*(snap?1:Math.min(1,dt*2));E.set(x,Math.max(p.y+(g.t===1?1.5:1.12)+c.lift,outer(x,z)+.5),z);L.set(p.x+sx*1.5,p.y+.34,p.z+sz*1.5)}
+  const k=snap||e&&!glide&&dt===0?1:Math.min(1,dt*(e?9:4.5));c.eye.lerp(E,k);c.look.lerp(L,k);c.f.x=p.x;c.f.z=p.z}
+function guestAt(e){const b=$('view').getBoundingClientRect();let best=null,m=1e9;for(const g of guests){if(!g.st||!g.pos||g.sz<.5)continue;const v=g.pos.clone();v.y+=.24;const q=v.project(cam);if(q.z>1)continue;const x=(q.x+1)/2*b.width+b.left,y=(1-q.y)/2*b.height+b.top,w=g.pos.clone();w.y+=.5;const t=w.project(cam),s=Math.abs((1-t.y)/2*b.height+b.top-y),d=Math.hypot(e.clientX-x,e.clientY-y);if(d<Math.max(17,s*1.15)&&d<m){m=d;best=g}}return best}
+function leaveSpot(){if(!scenic)return;startGlide();scenic=null;tripUI();if(oldTime!==null){setTime(oldTime);oldTime=null}}
 function setTime(t){timeMode=t;press($('time'),'t',t)}
 function lens(f){const w=innerWidth,h=innerHeight,t=document.body.classList.contains('gaze')&&scenic?0:$('tray').offsetHeight;cam.fov=f;cam.aspect=w/h;cam.setViewOffset(w,h,0,t*.42,w,h);cam.updateProjectionMatrix();const k=gl.domElement.height/(2*Math.tan(f*Math.PI/360));for(const p of[steam,mist,spark,flakes])p.u.k.value=k}
-function aim(dt=0){let f=36;if(scenic){const c=scenic,w=calm?0:Math.sin(clock.value*.16)*.025,d=c.look.clone().sub(c.eye),r=Math.hypot(d.x,d.z),a=Math.atan2(d.x,d.z)+c.yaw+w,e=Math.atan2(d.y,r)+c.pitch;cam.position.copy(c.eye);cam.position.y+=calm?0:Math.sin(clock.value*.23)*.03;cam.lookAt(c.eye.x+Math.sin(a)*Math.cos(e)*9,cam.position.y+Math.sin(e)*9,c.eye.z+Math.cos(a)*Math.cos(e)*9);f=clamp(c.fov*c.zoom*(cam.aspect>1?.82:1),16,68);camD.value=3.2}else orbit();
-  if(glide){glide.t=Math.min(1,glide.t+dt/(calm?.01:2));const k=ss(glide.t),y=cam.position.y;cam.position.lerpVectors(glide.p,cam.position,k);cam.position.y=Math.max(cam.position.y+Math.sin(k*Math.PI)*3.5,outer(cam.position.x,cam.position.z)+.8);if(k>=1)cam.position.y=y;cam.quaternion.slerpQuaternions(glide.q,cam.quaternion.clone(),k);f=lerp(glide.f,f,k);if(glide.t>=1)glide=null}
-  if(Math.abs(f-cam.fov)>.01||lens.s!==!!scenic){lens.s=!!scenic;lens(f)}}
+function aim(dt=0){let f=36;if(scenic?.k==='follow')track(dt);const fol=scenic?.k==='follow';nearD.value=fol?.75:3.8;if(scenic){const c=scenic,w=calm?0:Math.sin(clock.value*.16)*.025,d=c.look.clone().sub(c.eye),r=Math.hypot(d.x,d.z),a=Math.atan2(d.x,d.z)+(fol&&c.mode==='behind'?0:c.yaw)+w,e=Math.atan2(d.y,r)+c.pitch;cam.position.copy(c.eye);cam.position.y+=calm||fol?0:Math.sin(clock.value*.23)*.03;cam.lookAt(c.eye.x+Math.sin(a)*Math.cos(e)*9,cam.position.y+Math.sin(e)*9,c.eye.z+Math.cos(a)*Math.cos(e)*9);f=clamp(c.fov*c.zoom*(cam.aspect>1?.82:1),16,68);camD.value=fol?1:3.2}else orbit();
+  if(glide){glide.t=Math.min(1,glide.t+dt/(calm?.01:2));const k=ss(glide.t),y=cam.position.y;cam.position.lerpVectors(glide.p,cam.position,k);cam.position.y=Math.max(cam.position.y+Math.sin(k*Math.PI)*(fol?1.6:3.5),outer(cam.position.x,cam.position.z)+.8);if(k>=1)cam.position.y=y;cam.quaternion.slerpQuaternions(glide.q,cam.quaternion.clone(),k);f=lerp(glide.f,f,k);if(glide.t>=1)glide=null}
+  if(Math.abs(f-cam.fov)>.01||lens.s!==(fol?2:scenic?1:0)){lens.s=fol?2:scenic?1:0;cam.near=fol?.1:.5;lens(f)}}
 function orbit(){view.e=clamp(view.e,.2,1.45);view.d=clamp(view.d,5,31);view.x=clamp(view.x,-16,11);view.z=clamp(view.z,-20,11);const c=Math.cos(view.e)*view.d,asp=cam.aspect;
   const away=ss((Math.max(Math.abs(view.x),Math.abs(view.z))-9)/5),k=asp<1?1+(1-asp)*.55:1,ty=lerp(1,outer(view.x,view.z)+1,away);cam.position.set(view.x+Math.sin(view.a)*c*k,ty+Math.sin(view.e)*view.d*k,view.z+Math.cos(view.a)*c*k);cam.position.y=Math.max(cam.position.y,outer(cam.position.x,cam.position.z)+1.2);cam.lookAt(view.x,ty+Math.max(0,.5-view.e)*30*(1-away),view.z);camD.value=Math.max(8,Math.hypot(cam.position.x-view.x,cam.position.z-view.z))}
 function hit(e){const r=$('view').getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
@@ -963,10 +986,10 @@ const el=$('view');
 el.addEventListener('pointerdown',e=>{audio();fly=null;el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1){moved=0;multi=false;downAt=e.timeStamp}else{multi=true;pinch=null}});
 el.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p){if(e.pointerType==='mouse')show(hit(e));return}
   const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.hypot(dx,dy);ptr.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptr.size===1&&!multi){if(moved<8)return;if(e.buttons===2||e.shiftKey)pan(dx,dy);else if(scenic){scenic.yaw=clamp(scenic.yaw+dx*.0032,-.95,.95);scenic.pitch=clamp(scenic.pitch+dy*.0028,-.45,.45)}else{view.a-=dx*.0065;view.e+=dy*.005}}
+  if(ptr.size===1&&!multi){if(moved<8)return;if(e.buttons===2||e.shiftKey)pan(dx,dy);else if(scenic){scenic.yaw=scenic.k==='follow'?clamp(scenic.yaw+dx*.0045,-2.9,2.9):clamp(scenic.yaw+dx*.0032,-.95,.95);scenic.pitch=clamp(scenic.pitch+dy*.0028,-.45,.45)}else{view.a-=dx*.0065;view.e+=dy*.005}}
   else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(pinch&&scenic)scenic.zoom=clamp(scenic.zoom*pinch[0]/Math.max(20,d),.45,1.35);else if(pinch){view.d*=pinch[0]/Math.max(20,d);pan(mx-pinch[1],my-pinch[2])}pinch=[d,mx,my]}});
 function pan(dx,dy){const k=view.d*.0016,s=Math.sin(view.a),c=Math.cos(view.a);view.x-=(dx*c+dy*s)*k;view.z-=(-dx*s+dy*c)*k}
-const lift=e=>{if(!ptr.delete(e.pointerId))return;pinch=null;if(e.type==='pointerup'&&!ptr.size&&!multi&&moved<8&&e.timeStamp-downAt<600&&e.button===0){if(document.body.classList.contains('gaze'))return gaze(false);const i=hit(e);if(i>=0){act(i);show(i);turnUI(i);wake()}}};
+const lift=e=>{if(!ptr.delete(e.pointerId))return;pinch=null;if(e.type==='pointerup'&&!ptr.size&&!multi&&moved<8&&e.timeStamp-downAt<600&&e.button===0){const w=guestAt(e);if(scenic?.k==='follow'){if(w&&w!==scenic.g)follow(w);return}if(w&&!(scenic&&scenic.k))return follow(w);if(document.body.classList.contains('gaze'))return gaze(false);const i=hit(e);if(i>=0){act(i);show(i);turnUI(i);wake()}}};
 el.addEventListener('pointerup',lift);el.addEventListener('pointercancel',lift);el.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('wheel',e=>{e.preventDefault();fly=null;if(scenic)scenic.zoom=clamp(scenic.zoom*Math.exp(e.deltaY*.0008),.45,1.35);else view.d*=Math.exp(e.deltaY*.001)},{passive:false});
 
@@ -989,9 +1012,10 @@ press($('time'),'t',timeMode);press($('wx'),'w',weather);
 function back(){if(visiting)return;turnUI(-1);const s=undo.pop();if(!s)return toast('沒有可以復原的步驟');unpack(JSON.parse(s));build();save();knock(170)}
 $('turn').onclick=()=>{audio();if(picked>=0)spin(picked)};$('undo').onclick=back;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();back()}});
 function gaze(v){if(!v)leaveSpot();document.body.classList.toggle('gaze',v);show(-1);if(v)toast('點一下畫面就回來繼續蓋')}
+$('tripOut').onclick=()=>gaze(false);$('tripM').onclick=()=>{if(scenic?.k!=='follow')return;tripMode=scenic.mode=scenic.mode==='eyes'?'behind':'eyes';keep('wugu-trip',tripMode);scenic.yaw=scenic.pitch=0;startGlide();glide.t=.35;tripUI()};
 const menu=v=>{$('views').hidden=!v;$('spots').setAttribute('aria-expanded',v);if(v){$('bestT').textContent=bestOf()[0];press($('views'),'v',scenic?scenic.k:'home')}};
 $('spots').onclick=()=>{audio();box(false);menu($('views').hidden)};addEventListener('pointerdown',e=>{if(!$('views').hidden&&!e.target.closest('#views,#spots'))menu(false)},true);
-$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;menu(false);knock(330);if(k==='home'){gaze(false);goHome();toast('回到小鎮')}else goSpot(k)};
+$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;menu(false);knock(330);if(b.dataset.f)return followType(+b.dataset.f);if(k==='home'){gaze(false);goHome();toast('回到小鎮')}else goSpot(k)};
 $('gaze').onclick=()=>{audio();gaze(!document.body.classList.contains('gaze'))};
 const NOTE='<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',LEAF='<svg viewBox="0 0 24 24"><path d="M5 19C5 9 11 5 20 4c0 9-4 15-12 14M5 21c1-5 4-8 9-10"/></svg>';
 function tuneUI(){const L=[...MUSIC.map(m=>[m.file,m.name,m.by||'背景音樂',NOTE]),['live','即時撥弦','遊戲依世界即興生成，每次都不同',NOTE],['none','只聽自然聲','流水、鳥鳴與雨聲',LEAF]];
