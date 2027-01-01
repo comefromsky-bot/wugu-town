@@ -33,7 +33,7 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <button id="gaze" aria-label="欣賞模式"><svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg></button>
 <button id="spots" aria-label="選擇視角" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9Z"/><circle cx="17.5" cy="5.5" r="2"/></svg></button>
 <button id="shot" aria-label="拍照"><svg viewBox="0 0 24 24"><path d="M4 8h4l2-3h4l2 3h4v11H4Z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
-<button id="snd" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button id="snd" aria-label="音樂與聲音" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
 <button id="fresh" aria-label="重新開始"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 </div></div>
 <style>
@@ -42,7 +42,18 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #views small{display:block;font-size:13px;opacity:.78}
 #views [aria-pressed=true]{background:var(--hot);color:#fff}#views [aria-pressed=true] small{opacity:.95}
 </style>
-<div id="views" hidden><button data-v="steps">石階俯瞰<small>從山上寺廟的階梯往下看小鎮</small></button><button data-v="road">旅人入村<small>外來旅人進村前看到的第一眼</small></button><button data-v="best">最美視角<small id="bestT"></small></button><button data-v="temple">寺廟山門<small>飛到高坡上的寺廟前</small></button><button data-v="home">回到小鎮<small>平常蓋房子的角度</small></button></div>
+<div id="views" hidden><button data-v="steps">石階俯瞰<small>從山上寺廟的階梯往下看小鎮</small></button><button data-v="road">旅人入村<small>外來旅人進村前看到的第一眼</small></button><button data-v="best">最美視角<small id="bestT"></small></button><button data-v="home">回到小鎮<small>平常蓋房子的角度</small></button></div>
+<style>
+#tunes{position:fixed;top:62px;right:10px;width:min(310px,calc(100vw - 20px));max-height:calc(100vh - 80px);overflow-y:auto;padding:10px;border-radius:16px;background:var(--wood);box-shadow:0 4px 20px #24382e55;z-index:3}
+#tunes button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 12px;border-radius:11px;text-align:left;font-size:17px;line-height:1.3}
+#tunes small{display:block;font-size:13px;opacity:.8}#tunes svg{flex:none;width:21px;height:21px}
+#tunes [aria-pressed=true]{background:var(--hot);color:#fff}
+#tunes #onoff{justify-content:center;background:#e6e3d2;color:inherit;margin-bottom:6px;min-height:46px}
+#tunes label{display:grid;grid-template-columns:5.2em 1fr;align-items:center;min-height:44px;padding:0 12px;font-size:15px}
+#tunes input{width:100%;height:30px;accent-color:#c4552d}
+#tunes.quiet #list,#tunes.quiet label,#tunes.quiet #flow{opacity:.45}
+</style>
+<div id="tunes" hidden><button id="onoff"></button><div id="list"></div><button id="flow" hidden></button><label for="volM">音樂<input id="volM" type="range" min="0" max="100"></label><label for="volE">環境音<input id="volE" type="range" min="0" max="100"></label></div>
 <div id="toast" role="status">山谷的霧正在散開…</div>
 <style>
 #tray{position:fixed;inset:auto 0 0;padding:0 0 10px;background:var(--wood);border-radius:20px 20px 0 0;box-shadow:0 -2px 18px #24382e33;transition:transform .35s}
@@ -834,17 +845,30 @@ function air(now){const t=now/1000;let n=0;steam.u.col.value.set('#fff').multipl
   rain.visible=rainA>.03&&ft!=='snow';if(rain.visible){rain.material.opacity=rainA*.5;for(let i=0;i<RN;i++){const y=12-((t*13+rnd(i,2)*12)%12),x=(rnd(i)-.5)*22,z=(rnd(i,1)-.5)*22;rainP.set([x,y,z,x+.03,y+.4,z],i*6)}rainG.attributes.position.needsUpdate=true}}
 
 /* ---------- 聲音：全部即時合成 ---------- */
-let ac,bus,wet,stream,drops,soundOn=true;try{soundOn=localStorage.getItem('wugu-sound')!=='0'}catch(e){}
-function audio(){if(!soundOn)return;if(ac){ac.resume();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;ac=new X();bus=ac.createGain();bus.gain.value=.55;bus.connect(ac.destination);
+/* 背景音樂清單：把 mp3 放進 music 資料夾，再照格式加一行就會出現在選單；第一首是預設 */
+const MUSIC=[
+  {file:'music/a-quiet-afternoon.mp3',name:'A Quiet Afternoon',by:'comefromsky'},
+];
+const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},recall=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}};
+/* song：歌曲檔名，'live' 是遊戲即時生成的撥弦，'none' 只留環境音 */
+let song=recall('wugu-song',MUSIC[0].file),flow=recall('wugu-flow','one'),volM=clamp(+recall('wugu-volm',70)||0,0,100),volE=clamp(+recall('wugu-vole',70)||0,0,100),player=null,deck=null;
+if(!['live','none'].includes(song)&&!MUSIC.some(m=>m.file===song))song=MUSIC[0].file;
+function playSong(){const m=MUSIC.find(m=>m.file===song);if(!ac)return;if(!m||!soundOn){player?.pause();return}
+  if(!player){player=new Audio();player.preload='auto';deck=ac.createGain();ac.createMediaElementSource(player).connect(deck).connect(ac.destination);player.onended=()=>{if(flow==='all'&&MUSIC.length>1){const i=MUSIC.findIndex(m=>m.file===song);pickSong(MUSIC[(i+1)%MUSIC.length].file)}};player.onerror=()=>{if(player.dataset.f===song){toast('這首音樂沒有載入成功，先改播即時撥弦');pickSong('live',true)}}}
+  levels();player.loop=flow!=='all'||MUSIC.length<2;if(player.dataset.f!==m.file){player.dataset.f=m.file;player.src=m.file}player.play().catch(()=>{})}
+function levels(){if(!ac)return;const t=ac.currentTime;bus.gain.setTargetAtTime(.0078*volE,t,.08);tunes.gain.setTargetAtTime(.0078*volM,t,.08);deck?.gain.setTargetAtTime((volM/100)**1.6*.85,t,.08)}
+function pickSong(f,temp){song=f;if(!temp)keep('wugu-song',f);playSong();tuneUI()}
+let ac,bus,tunes,wet,stream,drops,soundOn=true;try{soundOn=localStorage.getItem('wugu-sound')!=='0'}catch(e){}
+function audio(){if(!soundOn)return;if(ac){if(ac.state!=='running')ac.resume();if(player?.paused||!player)playSong();return}const X=window.AudioContext||window.webkitAudioContext;if(!X)return;ac=new X();bus=ac.createGain();bus.gain.value=.55;bus.connect(ac.destination);tunes=ac.createGain();tunes.connect(ac.destination);
   wet=ac.createDelay(1);wet.delayTime.value=.37;const fb=ac.createGain(),lp=ac.createBiquadFilter();fb.gain.value=.42;lp.frequency.value=1800;wet.connect(lp).connect(fb).connect(wet);fb.connect(bus);
   const nb=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const noise=(f,q,type)=>{const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b).connect(g).connect(bus);s.start();return g};
-  stream=noise(620,.6,'bandpass');drops=noise(2600,.3,'highpass');ac.nextNote=ac.currentTime+.6;ac.nextBird=ac.currentTime+2}
-function tone(f,t,len,v,type='triangle',to=f){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(bus);g.connect(wet);o.start(t);o.stop(t+len+.05)}
+  stream=noise(620,.6,'bandpass');drops=noise(2600,.3,'highpass');levels();playSong();ac.nextNote=ac.currentTime+.6;ac.nextBird=ac.currentTime+2}
+function tone(f,t,len,v,type='triangle',to=f,out=bus){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(out);g.connect(wet);o.start(t);o.stop(t+len+.05)}
 const knock=(f=240)=>{if(ac&&soundOn){tone(f,ac.currentTime,.09,.5,'sine',f*.55);tone(f*3.1,ac.currentTime,.04,.12)}};
 let deg=4;
-function music(){if(!ac||!soundOn||ac.state!=='running')return;const t=ac.currentTime;stream.gain.setTargetAtTime(CFG.ice?.012:.05,t,1);if(bardOn&&t>(ac.nextBard||0)){const S=CFG.tune[0],b=2+(Math.random()*4|0);[0,2,1,3,2].slice(0,3+(Math.random()*3|0)).forEach((k,i)=>tone(S[Math.min(8,b+k)]*2,t+i*.2,.55,.06));ac.nextBard=t+1.2+Math.random()*1.1}drops.gain.setTargetAtTime(rainA*(CFG.ice?.012:.06),t,.8);
-  if(t>ac.nextNote-.1){const s=Math.max(t,ac.nextNote);deg=clamp(deg+(Math.random()*5|0)-2,0,8);const[SCALE,beat,wave]=CFG.tune,f=SCALE[deg]*(nightA>.7?.75:1);tone(f,s,1.9*beat,wave==='sine'?.17:.13,wave);tone(f*2,s,.7,.035,'sine');if(Math.random()<.28)tone(SCALE[deg%3]/2,s,3,.12,'sine');ac.nextNote=s+[.45,.9,.9,1.35,2.7][Math.random()*5|0]*(1+nightA*.5)*beat}
+function music(){if(!ac||!soundOn||ac.state!=='running')return;const t=ac.currentTime;stream.gain.setTargetAtTime(CFG.ice?.012:.05,t,1);if(bardOn&&(!player||player.paused)&&t>(ac.nextBard||0)){const S=CFG.tune[0],b=2+(Math.random()*4|0);[0,2,1,3,2].slice(0,3+(Math.random()*3|0)).forEach((k,i)=>tone(S[Math.min(8,b+k)]*2,t+i*.2,.55,.06));ac.nextBard=t+1.2+Math.random()*1.1}drops.gain.setTargetAtTime(rainA*(CFG.ice?.012:.06),t,.8);
+  if(song!=='live')ac.nextNote=t+.3;else if(t>ac.nextNote-.1){const s=Math.max(t,ac.nextNote);deg=clamp(deg+(Math.random()*5|0)-2,0,8);const[SCALE,beat,wave]=CFG.tune,f=SCALE[deg]*(nightA>.7?.75:1);tone(f,s,1.9*beat,wave==='sine'?.17:.13,wave,f,tunes);tone(f*2,s,.7,.035,'sine',f*2,tunes);if(Math.random()<.28)tone(SCALE[deg%3]/2,s,3,.12,'sine',SCALE[deg%3]/2,tunes);ac.nextNote=s+[.45,.9,.9,1.35,2.7][Math.random()*5|0]*(1+nightA*.5)*beat}
   if(t>ac.nextBird){if(nightA>.8){for(let i=0;i<5;i++)tone(3900,t+i*.07,.05,.012,'sine')}else if(rainA<.5){const f=2100+Math.random()*1100;for(let i=0;i<2+Math.random()*3;i++)tone(f,t+i*.16,.1,.025,'sine',f*(1.1+Math.random()*.3))}ac.nextBird=t+2+Math.random()*6}}
 
 /* ---------- 存檔 ---------- */
@@ -873,8 +897,8 @@ function act(i,drag){const t=T[i],before=JSON.stringify(pack());let say='';
   undo.push(before);if(undo.length>80)undo.shift();if(say)toast(say);knock(tool==='erase'?150:200+rnd(i)*110);build();save()}
 
 /* ---------- 鏡頭與手勢 ---------- */
-let fly=null,atShrine=false;
-function visit(go){atShrine=go;if(go){const[x,z]=BACK(0,.9);fly={x,z,d:11,a:site.ry+.42,e:.4}}else fly={x:0,z:0,d:21,a:.5,e:.55};fly.a=view.a+Math.atan2(Math.sin(fly.a-view.a),Math.cos(fly.a-view.a))}
+let fly=null;
+function goHome(){fly={x:0,z:0,d:21,a:.5,e:.55};fly.a=view.a+Math.atan2(Math.sin(fly.a-view.a),Math.cos(fly.a-view.a))}
 const view={a:.5,e:.55,d:21,x:0,z:0},ptr=new Map(),ray=new THREE.Raycaster();let moved=0,downAt=0,pinch=null,multi=false;
 /* 定點視角：眼睛與注視點都依石階、道路、溪流的實際位置計算 */
 let scenic=null,glide=null,oldTime=null;const BEST={snow:['極光下的冰湖與雪屋','22'],china:['華燈初上的水巷','19'],forest:['溪谷裡亮燈的樹屋','18.4']};
@@ -939,13 +963,20 @@ press($('time'),'t',timeMode);press($('wx'),'w',weather);
 function back(){turnUI(-1);const s=undo.pop();if(!s)return toast('沒有可以復原的步驟');unpack(JSON.parse(s));build();save();knock(170)}
 $('turn').onclick=()=>{audio();if(picked>=0)spin(picked)};$('undo').onclick=back;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();back()}});
 function gaze(v){if(!v)leaveSpot();document.body.classList.toggle('gaze',v);show(-1);if(v)toast('點一下畫面就回來繼續蓋')}
-const menu=v=>{$('views').hidden=!v;$('spots').setAttribute('aria-expanded',v);if(v){$('bestT').textContent=bestOf()[0];press($('views'),'v',scenic?scenic.k:atShrine?'temple':'home')}};
-$('spots').onclick=()=>{audio();menu($('views').hidden)};addEventListener('pointerdown',e=>{if(!$('views').hidden&&!e.target.closest('#views,#spots'))menu(false)},true);
-$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;menu(false);knock(330);if(k==='temple'||k==='home'){gaze(false);visit(k==='temple');toast(k==='temple'?'高坡上的寺廟':'回到小鎮')}else goSpot(k)};
+const menu=v=>{$('views').hidden=!v;$('spots').setAttribute('aria-expanded',v);if(v){$('bestT').textContent=bestOf()[0];press($('views'),'v',scenic?scenic.k:'home')}};
+$('spots').onclick=()=>{audio();box(false);menu($('views').hidden)};addEventListener('pointerdown',e=>{if(!$('views').hidden&&!e.target.closest('#views,#spots'))menu(false)},true);
+$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;menu(false);knock(330);if(k==='home'){gaze(false);goHome();toast('回到小鎮')}else goSpot(k)};
 $('gaze').onclick=()=>{audio();gaze(!document.body.classList.contains('gaze'))};
-const sndUI=()=>{$('snd').classList.toggle('off',!soundOn);$('snd').setAttribute('aria-pressed',soundOn)};sndUI();
-$('snd').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('wugu-sound',soundOn?'1':'0')}catch(e){}if(soundOn)audio();else ac?.suspend();sndUI();toast(soundOn?'聲音開啟':'聲音關閉')};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){ac?.suspend();if(dirty)push()}else if(soundOn)ac?.resume()});
+const NOTE='<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',LEAF='<svg viewBox="0 0 24 24"><path d="M5 19C5 9 11 5 20 4c0 9-4 15-12 14M5 21c1-5 4-8 9-10"/></svg>';
+function tuneUI(){const L=[...MUSIC.map(m=>[m.file,m.name,m.by||'背景音樂',NOTE]),['live','即時撥弦','遊戲依世界即興生成，每次都不同',NOTE],['none','只聽自然聲','流水、鳥鳴與雨聲',LEAF]];
+  $('list').replaceChildren(...L.map(([f,n,d,ic])=>{const b=document.createElement('button'),t=document.createElement('span'),m=document.createElement('small');b.innerHTML=ic;t.textContent=n;m.textContent=d;t.append(m);b.append(t);b.setAttribute('aria-pressed',f===song);b.onclick=()=>{if(!soundOn)power(true);audio();pickSong(f)};return b}));
+  $('flow').hidden=MUSIC.length<2;$('flow').textContent=flow==='all'?'播放方式：依序播放':'播放方式：重複這首';$('onoff').textContent=soundOn?'關閉所有聲音':'打開聲音';$('tunes').classList.toggle('quiet',!soundOn);$('snd').classList.toggle('off',!soundOn)}
+function power(v){soundOn=v;keep('wugu-sound',v?'1':'0');if(v)audio();else{ac?.suspend();player?.pause()}tuneUI()}
+const box=v=>{$('tunes').hidden=!v;$('snd').setAttribute('aria-expanded',v);if(v){menu(false);tuneUI();$('volM').value=volM;$('volE').value=volE}};
+$('snd').onclick=()=>{audio();box($('tunes').hidden)};$('onoff').onclick=()=>power(!soundOn);$('flow').onclick=()=>{flow=flow==='all'?'one':'all';keep('wugu-flow',flow);playSong();tuneUI()};
+$('volM').oninput=e=>{volM=+e.target.value;keep('wugu-volm',volM);levels()};$('volE').oninput=e=>{volE=+e.target.value;keep('wugu-vole',volE);levels()};
+addEventListener('pointerdown',e=>{if(!$('tunes').hidden&&!e.target.closest('#tunes,#snd'))box(false)},true);tuneUI();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){ac?.suspend();player?.pause();if(dirty)push()}else if(soundOn&&ac){ac.resume();playSong()}});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('fresh').onclick=()=>$('reset').showModal();
 const renew=f=>{turnUI(-1);mark.visible=false;remember();f();build();save();$('reset').close()};$('rTown').onclick=()=>renew(town);$('rBare').onclick=()=>renew(valley);
@@ -1004,7 +1035,7 @@ let last=0;function frame(now){requestAnimationFrame(frame);const dt=Math.min(.0
 function enter(id){for(const k in SETS){const on=k===id;for(const o of SETS[k].all)o.visible=on}world=id;CFG=WORLDS[id];
   if(!SETS[id]){const before=new Set(world3());const set=SETS[id]={M:makeSet(id),wood:woodOf(id),spots:spotsOf(id),grass:grassOf(CFG.grass||['#dfe9ef'])};set.all=world3().filter(o=>!before.has(o))}
   ({M,wood,spots,grass}=SETS[id]);for(const t in X)M['x'+t]=X[t];KEY=CFG.key;land.map=CFG.ice?null:turf;land.needsUpdate=true;waterU.ice.value=CFG.ice||0;waterU.deep.value.set(CFG.deep);waterU.shal.value.set(CFG.shal);hemi.groundColor.set(CFG.ice?'#a9bccc':'#a89a6c');spark.u.col.value.set(CFG.halo||'#ffe28a');
-  for(const f of folk)f.a=-1;born.clear();turnUI(-1);mark.visible=false;undo.length=0;if(atShrine){atShrine=false;fly={x:0,z:0,d:21,a:.5,e:.55}}if(scenic){document.body.classList.remove('gaze');leaveSpot()}clearTimeout(timer);cloud=null;dirty=false;stamp=loadedAt=0;
+  for(const f of folk)f.a=-1;born.clear();turnUI(-1);mark.visible=false;undo.length=0;if(scenic){document.body.classList.remove('gaze');leaveSpot()}clearTimeout(timer);cloud=null;dirty=false;stamp=loadedAt=0;
   document.body.classList.toggle('pale',!!CFG.ice);$('wname').textContent=CFG.name;$('wx').querySelectorAll('button').forEach((b,i)=>b.textContent=CFG.wx[i]);shelf();$('items').scrollLeft=0;size();press($('cards'),'id',id);try{localStorage.setItem('wugu-world',id)}catch(e){}}
 const world3=()=>world_.children.slice();
 function load(hot){let s=hot;if(!s)try{s=JSON.parse(localStorage.getItem(KEYN()))}catch(e){}if(unpack(s))loadedAt=stamp=s.at||0;else town();build();resetGuests();if(window.claude?.use)linkCloud()}
