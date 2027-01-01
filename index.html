@@ -34,7 +34,7 @@ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 <button id="spots" aria-label="選擇視角" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 19 9 8l4 6 3-4 6 9Z"/><circle cx="17.5" cy="5.5" r="2"/></svg></button>
 <button id="shot" aria-label="拍照"><svg viewBox="0 0 24 24"><path d="M4 8h4l2-3h4l2 3h4v11H4Z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
 <button id="snd" aria-label="音樂與聲音" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
-<button id="fresh" aria-label="重新開始"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="share" aria-label="分享小鎮"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 7.5 12 3.5l4 4M6 11H5v9h14v-9h-1"/></svg></button>
 </div></div>
 <style>
 #views{position:fixed;top:62px;right:10px;width:min(300px,calc(100vw - 20px));padding:6px;border-radius:16px;background:var(--wood);box-shadow:0 4px 20px #24382e55;z-index:3}
@@ -90,7 +90,7 @@ dialog .go{background:#b84d1c;color:#fff}
 #items button.long{font-size:13px;letter-spacing:-.04em}
 @media(max-height:480px){#turn{bottom:calc(100% + 56px)!important}}
 </style>
-<div id="tray"><div id="tabs"><button data-g="b">建物</button><button data-g="t">樹木</button><button data-g="x">工具</button></div><button id="turn" hidden><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg><span id="turnT">轉向</span></button><div id="sky">
+<div id="tray"><div id="tabs"><button data-g="b">建物</button><button data-g="t">樹木</button><button data-g="x">工具</button></div><button id="turn" hidden><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg><span id="turnT">轉向</span></button><div id="guest" hidden><p id="gname"></p><button id="leave">回我的小鎮</button><button class="go" id="adopt">帶回去改造</button></div><div id="sky">
 <div class="seg" id="time"><button data-t="auto">自動</button><button data-t="6.6">晨</button><button data-t="11">午</button><button data-t="17.7">昏</button><button data-t="22">夜</button></div>
 <div class="seg" id="wx"><button data-w="clear">晴</button><button data-w="fog">霧</button><button data-w="rain">雨</button></div>
 </div><div id="items"></div></div>
@@ -101,7 +101,18 @@ dialog .go{background:#b84d1c;color:#fff}
 #cards b,#cards small{display:block;padding:0 10px}#cards b{padding-top:7px;font-size:17px}#cards small{padding-bottom:9px;font-size:13px;line-height:1.35}
 #cards [aria-pressed=true]{box-shadow:0 0 0 3px var(--hot)}
 </style>
-<dialog id="worlds"><h2>要去哪個世界？</h2><div id="cards"></div><button id="qual">畫質：自動</button><button data-close>關閉</button><small style="display:block;margin-top:12px;font-size:13px;opacity:.75">部分樹種以開源專案 ProcThreeTree（MIT 授權）產生</small></dialog>
+<dialog id="worlds"><h2>要去哪個世界？</h2><div id="cards"></div><button id="fresh">重新開始這座小鎮</button><button id="qual">畫質：自動</button><button data-close>關閉</button><small style="display:block;margin-top:12px;font-size:13px;opacity:.75">部分樹種以開源專案 ProcThreeTree（MIT 授權）產生</small></dialog>
+<style>
+#give label{display:block;text-align:left;font-size:15px;margin:0 0 4px}
+#give input{width:100%;min-height:46px;padding:0 12px;border:2px solid #cfd3bd;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text}
+#give input:focus-visible{outline:3px solid #2f8791;outline-offset:1px}#link{margin-top:10px;font-size:14px!important;opacity:.85}
+#give small{display:block;margin-top:12px;font-size:14px;line-height:1.5}
+#guest{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:12px 14px 2px}
+#guest p{margin:0;width:100%;text-align:center;font-size:17px;overflow-wrap:anywhere}
+#guest button{min-height:46px;padding:0 18px;border-radius:12px;background:#e6e3d2}#guest .go{background:#b84d1c;color:#fff}
+.guest #tabs,.guest #items,.guest #turn,.guest #undo,.guest #share,.guest #fresh{display:none!important}
+</style>
+<dialog id="give"><h2>分享這座小鎮</h2><label for="tname">幫小鎮取個名字（可以不填）</label><input id="tname" maxlength="16" autocomplete="off" placeholder="例如：溪邊小村"><input id="link" readonly aria-label="分享連結"><button class="go" id="copy">複製連結</button><button id="send" hidden>傳給朋友</button><button data-close>關閉</button><small>打開連結的人會看到小鎮現在的樣子，改不到您的小鎮。之後又改建的話，要重新分享一次。</small></dialog>
 <dialog id="photo"><h2>山谷留影</h2><img id="pic" alt="小鎮照片"><p id="phint"></p><button class="go" id="save" hidden>存成圖片</button><button data-close>關閉</button></dialog>
 <dialog id="reset"><h2>換一座山谷？</h2><p>現在的小鎮會被換掉，按「復原」可以找回來。</p><button class="go" id="rTown">範例小鎮</button><button class="go" id="rBare">空山谷</button><button data-close>取消</button></dialog>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -873,7 +884,7 @@ function music(){if(!ac||!soundOn||ac.state!=='running')return;const t=ac.curren
 
 /* ---------- 存檔 ---------- */
 const KEYN=()=>'wugu-town-v1'+(world==='valley'?'':'-'+world),undo=[];let stamp=0,cloud=null,timer,dirty=false;
-function save(){stamp=Date.now();dirty=true;try{localStorage.setItem(KEYN(),JSON.stringify({...pack(),at:stamp}))}catch(e){}clearTimeout(timer);timer=setTimeout(push,1500)}
+function save(){if(visiting)return;stamp=Date.now();dirty=true;try{localStorage.setItem(KEYN(),JSON.stringify({...pack(),at:stamp}))}catch(e){}clearTimeout(timer);timer=setTimeout(push,1500)}
 let busy=false;async function push(){if(!cloud||!dirty)return;if(busy){timer=setTimeout(push,800);return}const ref=cloud;busy=true;dirty=false;try{await ref.set({...pack(),at:stamp})}catch(e){if(ref===cloud)dirty=true}busy=false}
 function remember(){undo.push(JSON.stringify(pack()));if(undo.length>80)undo.shift()}
 async function linkCloud(){const me=world;try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const id=await user.id();if(!id)return;const ref=db.doc('data/users/'+id+'/town'+(me==='valley'?'':'-'+me)),s=await ref.get();if(me!==world)return;
@@ -881,11 +892,25 @@ async function linkCloud(){const me=world;try{const[db,user]=await Promise.all([
   if(d&&d.at>loadedAt){remember();if(unpack(d)){stamp=d.at;dirty=false;build();toast('接回上次的小鎮了')}else undo.pop()}cloud=ref;if(dirty||(!d&&loadedAt)){dirty=true;push()}}catch(e){}}
 
 /* ---------- 放置 ---------- */
+const PUBLIC='https://comefromsky-bot.github.io/wugu-town/',B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+/* 舊連結靠這個順序解讀：新物件只能加在最後面 */
+const CODE='.hrknfpbtswlodmucaqJMSGPWOBNEAR';
+let visiting=null;
+const enc=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''),dec=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+function townCode(name){let o='';for(let i=0;i<NN;i++){const v=H[i]<<9|W[i]<<8|Math.max(0,CODE.indexOf(T[i]))<<2|R[i];o+=B64[v>>6]+B64[v&63]}return'1.'+world+'.'+o+'.'+(name?enc(name):'0')+'.z'}
+function readTown(c){try{const[v,w,d,n]=c.split('.');if(v!=='1'||!Object.hasOwn(WORLDS,w)||d.length!==NN*2)return null;const o={v:1,h:'',w:'',t:'',r:''};for(let i=0;i<NN;i++){const a=B64.indexOf(d[i*2]),b=B64.indexOf(d[i*2+1]);if(a<0||b<0)return null;const x=a<<6|b;o.h+=x>>9;o.w+=x>>8&1;o.t+=CODE[x>>2&63]||'.';o.r+=x&3}
+  let name='';try{if(n&&n!=='0')name=[...dec(n)].slice(0,16).join('')}catch(e){}return{world:w,town:o,name}}catch(e){return null}}
+const townLink=name=>(window.claude||!location.protocol.startsWith('http')?PUBLIC:location.origin+location.pathname)+'#t='+townCode(name);
+const sharedTown=()=>location.hash.startsWith('#t=')?readTown(location.hash.slice(3)):null;
+function guestUI(){const v=visiting!==null;document.body.classList.toggle('guest',v);$('guest').hidden=!v;if(v)$('gname').textContent=visiting.name?'正在參觀「'+visiting.name+'」':'正在參觀朋友的小鎮';$('snd');size()}
+/* 參觀：只顯示，不寫入自己的存檔 */
+function visitTown(d){const mine=visiting?visiting.back:recall('wugu-world','valley');enter(d.world);keep('wugu-world',mine);visiting={...d,back:WORLDS[mine]?mine:'valley'};unpack(d.town);build();resetGuests();guestUI();wake()}
+function endVisit(to){const b=to||visiting.back;visiting=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}enter(b);load();guestUI();gaze(false);wake()}
 let tool='h',lastCrop=0,told=0;const CROP={rice:'稻米',cabbage:'高麗菜',pumpkin:'南瓜',carrot:'紅蘿蔔',radish:'白蘿蔔',redcab:'紫高麗菜',berry:'草莓',wheat:'小麥',blue:'藍莓',corn:'玉米',tomato:'番茄'};const cell=(t,i)=>{T[i]=t;born.set(i,performance.now())};
 const TURN='hkbtswodpqf';let picked=-1;
-function spin(i){const t=T[i];if(!TURN.includes(t)&&t!=='n')return;undo.push(JSON.stringify(pack()));if(undo.length>80)undo.shift();R[i]=(R[i]+1)&3;born.set(i,performance.now());if(t==='n'){lastCrop=R[i];toast('換成'+CROP[STYLE[world].crops[R[i]]])}knock(260);build();save();turnUI(i)}
+function spin(i){if(visiting)return;const t=T[i];if(!TURN.includes(t)&&t!=='n')return;undo.push(JSON.stringify(pack()));if(undo.length>80)undo.shift();R[i]=(R[i]+1)&3;born.set(i,performance.now());if(t==='n'){lastCrop=R[i];toast('換成'+CROP[STYLE[world].crops[R[i]]])}knock(260);build();save();turnUI(i)}
 function turnUI(i){picked=i;const t=i>=0?T[i]:'.',on=i>=0&&(TURN.includes(t)||t==='n');$('turn').hidden=!on;if(on)$('turnT').textContent=t==='n'?'換作物':'轉向'}
-function act(i,drag){const t=T[i],before=JSON.stringify(pack());let say='';
+function act(i,drag){if(visiting)return toast('參觀中不會改到小鎮，想改造請按「帶回去改造」');const t=T[i],before=JSON.stringify(pack());let say='';
   if(tool==='turn'){if(!TURN.includes(t))return toast(t==='.'?'點一棟建物就能轉向':'這個不用轉向');return spin(i)}
   if(tool==='erase'){if(t!=='.')T[i]='.';else if(W[i])W[i]=0;else return}
   else if(tool==='up'){if(H[i]>=7)return toast('已經是最高的山頭了');H[i]++}
@@ -960,7 +985,7 @@ $('items').onclick=e=>{const b=e.target.closest('button');if(!b)return;audio();t
 $('time').onclick=e=>{const b=e.target.closest('button');if(b){audio();timeMode=b.dataset.t;press($('time'),'t',timeMode)}};
 $('wx').onclick=e=>{const b=e.target.closest('button');if(b){audio();weather=b.dataset.w;press($('wx'),'w',weather)}};
 press($('time'),'t',timeMode);press($('wx'),'w',weather);
-function back(){turnUI(-1);const s=undo.pop();if(!s)return toast('沒有可以復原的步驟');unpack(JSON.parse(s));build();save();knock(170)}
+function back(){if(visiting)return;turnUI(-1);const s=undo.pop();if(!s)return toast('沒有可以復原的步驟');unpack(JSON.parse(s));build();save();knock(170)}
 $('turn').onclick=()=>{audio();if(picked>=0)spin(picked)};$('undo').onclick=back;addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();back()}});
 function gaze(v){if(!v)leaveSpot();document.body.classList.toggle('gaze',v);show(-1);if(v)toast('點一下畫面就回來繼續蓋')}
 const menu=v=>{$('views').hidden=!v;$('spots').setAttribute('aria-expanded',v);if(v){$('bestT').textContent=bestOf()[0];press($('views'),'v',scenic?scenic.k:'home')}};
@@ -978,7 +1003,15 @@ $('volM').oninput=e=>{volM=+e.target.value;keep('wugu-volm',volM);levels()};$('v
 addEventListener('pointerdown',e=>{if(!$('tunes').hidden&&!e.target.closest('#tunes,#snd'))box(false)},true);tuneUI();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){ac?.suspend();player?.pause();if(dirty)push()}else if(soundOn&&ac){ac.resume();playSong()}});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('fresh').onclick=()=>$('reset').showModal();
+const fill=()=>$('link').value=townLink($('tname').value.trim());
+$('share').onclick=()=>{$('tname').value=recall('wugu-name-'+world,'');$('copy').textContent='複製連結';$('send').hidden=!navigator.share||!!window.claude;fill();$('give').showModal();$('copy').focus()};
+$('tname').oninput=()=>{keep('wugu-name-'+world,$('tname').value);$('copy').textContent='複製連結';fill()};
+$('copy').onclick=async()=>{const l=$('link');let ok=false;try{await navigator.clipboard.writeText(l.value);ok=true}catch(e){l.focus();l.select();l.setSelectionRange(0,l.value.length);try{ok=document.execCommand('copy')}catch(e){}}$('copy').textContent=ok?'已複製，貼給朋友吧':'請長按上面的連結複製'};
+$('send').onclick=()=>navigator.share({title:$('tname').value.trim()||'霧谷茶湯',url:$('link').value}).catch(()=>{});
+$('leave').onclick=()=>{endVisit();toast('回到自己的小鎮')};
+$('adopt').onclick=()=>{const d=visiting;endVisit(d.world);remember();unpack(d.town);build();save();toast('已經帶回來了，可以開始改造。按「復原」能找回您原本的小鎮',5200)};
+addEventListener('hashchange',()=>{const d=sharedTown();if(d)visitTown(d)});
+$('fresh').onclick=()=>{$('worlds').close();$('reset').showModal()};
 const renew=f=>{turnUI(-1);mark.visible=false;remember();f();build();save();$('reset').close()};$('rTown').onclick=()=>renew(town);$('rBare').onclick=()=>renew(valley);
 let shot,dl=null;$('shot').onclick=()=>{const m=mark.visible;mark.visible=false;draw();gl.domElement.toBlob(b=>{if(!b)return toast('這次沒拍成，再按一次試試');shot=b;if($('pic').src)URL.revokeObjectURL($('pic').src);$('pic').src=URL.createObjectURL(b);$('save').hidden=!dl;$('phint').textContent=dl?'':'長按照片就能存到手機。';$('photo').showModal()},'image/png');mark.visible=m;knock(700)};
 $('save').onclick=async()=>{try{await dl.save({filename:'wugu-town.png',data:shot});$('phint').textContent='照片已交給瀏覽器儲存。'}catch(e){$('phint').textContent='沒有存成。也可以長按照片儲存。'}};
@@ -1014,7 +1047,7 @@ $('qual').onclick=()=>{quality={auto:'fine',fine:'fast',fast:'auto'}[quality];fi
 
 /* 五秒沒有操作，工具列自動往下縮；點分頁、點地面或把滑鼠移到底部就會升起 */
 let tuckT;const tucked=()=>document.body.classList.contains('tuck');
-function wake(){document.body.classList.remove('tuck');clearTimeout(tuckT);tuckT=setTimeout(()=>{if(document.querySelector('dialog[open]')||ptr.size)wake();else document.body.classList.add('tuck')},5000)}
+function wake(){document.body.classList.remove('tuck');clearTimeout(tuckT);tuckT=setTimeout(()=>{if(document.querySelector('dialog[open]')||ptr.size)wake();else if(!visiting)document.body.classList.add('tuck')},5000)}
 for(const t of['pointerdown','focusin'])$('tray').addEventListener(t,wake);$('items').addEventListener('scroll',()=>{if(!tucked())wake()},{passive:true});
 addEventListener('pointermove',e=>{if(!tucked()||(e.pointerType==='mouse'&&!e.buttons&&e.clientY>innerHeight-60))wake()},{passive:true});
 for(const t of['pointerdown','wheel','keydown'])addEventListener(t,()=>{if(!tucked())wake()},{passive:true});
@@ -1041,11 +1074,11 @@ const world3=()=>world_.children.slice();
 function load(hot){let s=hot;if(!s)try{s=JSON.parse(localStorage.getItem(KEYN()))}catch(e){}if(unpack(s))loadedAt=stamp=s.at||0;else town();build();resetGuests();if(window.claude?.use)linkCloud()}
 $('cards').innerHTML=Object.entries(WORLDS).map(([k,w])=>`<button data-id="${k}"><img alt="" src="world-${k}.jpg"><b>${w.name}</b><small>${w.note}</small></button>`).join('');
 qUI();$('where').onclick=()=>{audio();$('worlds').showModal()};
-$('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;$('worlds').close();if(id===world)return;if(dirty&&cloud)cloud.set({...pack(),at:stamp}).catch(()=>{});toast('正在前往'+WORLDS[id].name+'…',9000);setTimeout(()=>{enter(id);load();gaze(false);toast('歡迎來到'+WORLDS[id].name)},60)};
-function start(hot){let id=hot?.world;if(!id)try{id=localStorage.getItem('wugu-world')}catch(e){}enter(WORLDS[id]?id:'valley');load(hot?.town);requestAnimationFrame(frame);wake();toast('選一樣建物，點地面放下。點左上角的名稱可以換世界',5000);
+$('cards').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;$('worlds').close();if(visiting)return endVisit(id);if(id===world)return;if(dirty&&cloud)cloud.set({...pack(),at:stamp}).catch(()=>{});toast('正在前往'+WORLDS[id].name+'…',9000);setTimeout(()=>{enter(id);load();gaze(false);toast('歡迎來到'+WORLDS[id].name)},60)};
+function start(hot){let id=hot?.world;if(!id)try{id=localStorage.getItem('wugu-world')}catch(e){}const d=sharedTown();if(d)visitTown(d);else{enter(WORLDS[id]?id:'valley');load(hot?.town)}requestAnimationFrame(frame);wake();if(d)toast('歡迎參觀，可以轉動、放大，或從山形圖示選視角',5000);else if(location.hash.startsWith('#t='))toast('這個小鎮連結不完整，請朋友重新分享一次',6000);else toast('選一樣建物，點地面放下。點左上角的名稱可以換世界',5000);
   if(window.claude?.use)claude.use('downloads').then(d=>dl=d).catch(()=>{})
   else dl={save:async({filename,data})=>{const u=URL.createObjectURL(data),l=document.createElement('a');l.href=u;l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),9000)}}}
-window.claude?.hot?.snapshot?.(()=>({world,town:{...pack(),at:stamp}}));
+window.claude?.hot?.snapshot?.(()=>visiting?{}:({world,town:{...pack(),at:stamp}}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 }
 </script></body></html>
