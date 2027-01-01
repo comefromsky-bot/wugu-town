@@ -690,12 +690,21 @@ const ridges=[[170,52],[130,36],[96,24]].map(([r,h],k)=>{const p=[],n=260,y=a=>{
 /* ---------- 起伏的山谷 ---------- */
 const Q=6,GN=N*Q+1,HS=new Float32Array(GN*GN),G=new Float32Array(NN),EDGE=4*(GN-1),RINGS=46,total=GN*GN+EDGE*RINGS;
 const F={};let lvN=1.37,lvS=.37;
+/* 水道的形狀：把一格一格的水抹成圓滑的河岸，落差也順著水流轉彎 */
+const wetX=new Float64Array(5),wetZ=new Float64Array(5),WET={m:0,l:0},SHORE=[0,0];
+function shores(){for(const k of[0,1]){const z=k?8.5:-8.5,x=rx(z),i=at(Math.round(x+N/2-.5),k?N-1:0);SHORE[k]=i>=0&&W[i]?1:0}}
+function moist(x,z){const u=x+N/2-.5,v=z+N/2-.5,a=Math.round(clamp(u,0,N-1)),b=Math.round(clamp(v,0,N-1));let any=0;for(let k=0;k<5;k++){const p=u-a-k+2,q=v-b-k+2;wetX[k]=Math.exp(-p*p/.92);wetZ[k]=Math.exp(-q*q/.92)}
+  let m=0,t=0,l=0,cap=1;for(let j=0;j<5;j++)for(let i=0;i<5;i++){const c=clamp(b+j-2,0,N-1)*N+clamp(a+i-2,0,N-1),g=wetX[i]*wetZ[j];t+=g;if(W[c]){any=1;m+=g;l+=g*H[c]}else if(T[c]!=='.'&&!TREES.includes(T[c])&&i>0&&i<4&&j>0&&j<4){const p=u-a-i+2,q=v-b-j+2;cap=Math.min(cap,lerp(.2,1,ss((Math.pow(p**4+q**4,.25)-.4)/.36)))}}
+  if(!any){WET.m=0;return}const h=l/m,f=Math.floor(h+1e-6),e=h-f;WET.l=(f+ss((e-.34)/.32))*S;m/=t;
+  const c=b*N+a,d=Math.hypot(u-a,v-b);if(W[c]){const w=(i,j)=>{const x=a+i,z=b+j;return x<0||z<0||x>=N||z>=N||W[z*N+x]};let big=0;for(const i of[-1,1])for(const j of[-1,1])if(w(i,0)&&w(0,j)&&w(i,j))big=1;if(!big)m=Math.max(m,1-ss((d-.12)/.62))}
+  const far=Math.abs(z),k=z>0?1:0;if(far>6.6&&SHORE[k]){const o=Math.abs(x-rx(z));if(o<3.2)m=lerp(m,1-ss((o-.72)/1.35),ss((far-6.6)/1.8)*(1-ss((o-2.4)/.8)))}
+  WET.m=Math.min(m,cap)}
 function field(x,z){const u=clamp(x+N/2-.5,0,N-1),v=clamp(z+N/2-.5,0,N-1),a=Math.min(N-2,Math.floor(u)),b=Math.min(N-2,Math.floor(v)),fu=u-a,fv=v-b,pu=ss((fu-.3)/.4),pv=ss((fv-.3)/.4),su=ss(fu),sv=ss(fv);
   let flat=0,soft=0,occ=0,wat=0,lev=0,path=0,soil=0,sur=0;for(let k=0;k<4;k++){const i=(b+(k>>1))*N+a+(k&1),wf=(k&1?pu:1-pu)*(k>>1?pv:1-pv),ws=(k&1?su:1-su)*(k>>1?sv:1-sv),h=H[i]*S;
-    flat+=wf*h;soft+=ws*G[i];if(W[i]){wat+=ws;lev+=ws*h}else{if(T[i]==='r')path+=ws;if(T[i]==='f'||T[i]==='n')soil+=ws}if(T[i]!=='.'&&!TREES.includes(T[i]))occ+=ws}
-  const any=wat>0||[0,1,2,3].some(k=>W[(b+(k>>1))*N+a+(k&1)]);if(any){let s=0,c=0;for(let k=0;k<4;k++){const i=(b+(k>>1))*N+a+(k&1);if(W[i]){s+=H[i]*S;c++}}const avg=s/c;for(let k=0;k<4;k++){const i=(b+(k>>1))*N+a+(k&1),wf=(k&1?pu:1-pu)*(k>>1?pv:1-pv);sur+=wf*(W[i]?H[i]*S-.13:Math.min(avg-.13,H[i]*S-.24))}lev=wat>0?lev/wat:avg}
-  let y=lerp(soft+(fbm(x*.9+4,z*.9)-.5)*.16,flat,ss(occ/.6));if(wat>0)y=lerp(y,lev-.58,ss((wat-.33)/.42));
-  F.y=y;F.wat=wat;F.path=path;F.soil=soil;F.sur=any?sur:-9;return y}
+    flat+=wf*h;soft+=ws*G[i];if(!W[i]){if(T[i]==='r')path+=ws;if(T[i]==='f'||T[i]==='n')soil+=ws}if(T[i]!=='.'&&!TREES.includes(T[i]))occ+=ws}
+  moist(x,z);wat=WET.m;const any=wat>.02;lev=WET.l;
+  let y=lerp(soft+(fbm(x*.9+4,z*.9)-.5)*.16,flat,ss(occ/.6));if(any){y=lerp(y,Math.max(y,lev-.03),ss((wat-.04)/.2)*(1-ss(occ/.5)));y=lerp(y,lev-.58,ss((wat-.27)/.42));const far=Math.abs(z);if(far>8&&SHORE[z>0?1:0])y=lerp(y,wild0(x,z)-level(z)+lev-.13,ss((far-8)/.95)*(1-ss((Math.abs(x-rx(z))-2)/1.6)));sur=lev-.13;if(wat<.36)sur=lerp(sur,Math.min(sur,y-.12),ss((.36-wat)/.16))}
+  F.y=y;F.wat=wat;F.path=path;F.soil=soil;F.sur=any?sur:-9;F.lev=any?lev:-9;return y}
 const rx=z=>river(clamp(z,-60,60)+N/2-.5)-N/2+.5;
 const level=z=>lerp(lvN,lvS,ss((z+9)/18));
 let cafe=null,lane=[],laneDry=[],cdoor=-1,laneL=0;let site=null;const TS=1.22,BACK=(x,z)=>{const c=Math.cos(site.ry)*TS,n=Math.sin(site.ry)*TS;return[site.x+x*c+z*n,site.z-x*n+z*c]};
@@ -722,7 +731,7 @@ landG.setAttribute('position',new THREE.BufferAttribute(LP,3));landG.setAttribut
 const landMesh=new THREE.Mesh(landG,land);landMesh.receiveShadow=true;landMesh.frustumCulled=false;world_.add(landMesh);
 const ground=(x,z)=>{const u=clamp((x+N/2)*Q,0,GN-1.001),v=clamp((z+N/2)*Q,0,GN-1.001),a=u|0,b=v|0,f=u-a,g=v-b;return lerp(lerp(HS[b*GN+a],HS[b*GN+a+1],f),lerp(HS[(b+1)*GN+a],HS[(b+1)*GN+a+1],f),g)};
 const outer=(x,z)=>{const y=outer1(x,z);if(!cafe||x>-9||x<-20)return y;const a=Math.hypot(x-cafe.x-.55,z-cafe.z-.4);return a>5.4||y<VOID+1?y:lerp(y,cafe.y,(1-ss((a-3)/2.3))*ss((-9-x)/.8))};
-const outer1=(x,z)=>{const s=Math.max(Math.abs(x),Math.abs(z));if(s<=9)return ground(x,z);if(CFG.air&&rim9(x,z)>1)return VOID;let y=lerp(ground(x*9/s,z*9/s),wild(x,z),ss((s-9)/4.5));if(s<14&&Math.abs(z)>9){const d=Math.abs(x-rx(z));if(d>1.3&&d<5)y=lerp(y,Math.max(y,level(z)+.1),ss((s-9)/1.1)*ss((d-1.3)/.5)*(1-ss((d-3.4)/1.6)))}return y};
+const outer1=(x,z)=>{const s=Math.max(Math.abs(x),Math.abs(z));if(s<=9)return ground(x,z);if(CFG.air&&rim9(x,z)>1)return VOID;const nr=Math.abs(z)>=s-.01||Math.abs(z)>9?1-ss((Math.abs(x-rx(z))-2)/1.6):0;let y=lerp(ground(x*9/s,z*9/s),wild(x,z),Math.max(ss((s-9)/4.5),nr*ss((s-9)/.9)*SHORE[z>0?1:0]));if(s<14&&Math.abs(z)>9){const d=Math.abs(x-rx(z));if(d>1.3&&d<5)y=lerp(y,Math.max(y,level(z)+.1),ss((s-9)/1.1)*ss((d-1.3)/.5)*(1-ss((d-3.4)/1.6)))}return y};
 const megaY=(x,z,k)=>CFG.air?CFG.mega[k][3]+Math.sin(clock.value*.35+k*2)*.3:outer(x,z);
 const MEGA=[[-26,-29,.95],[11,-19,1.1],[-21,-6,1],[22,-3,.9],[-19,12,.95],[20,14,1],[1,-30,1.3],[3,25,.9]];
 const isW=i=>i>=0&&W[i],topY=i=>TREES.includes(T[i])?ground(wx(i)+off(i,1),wz(i)+off(i,2)):H[i]*S,off=(i,k)=>TREES.includes(T[i])?(rnd(i,k+20)-.5)*.3:0;
@@ -801,21 +810,21 @@ function buildShrine(){steps.count=flatStone.count=wayLamp[0].count=wayLamp[1].c
   for(const o of M.temple){o.count=0;q4.setFromAxisAngle(UP,site.ry);m4.compose(V(site.x,site.y+.02,site.z),q4,V(TS,TS,TS));o.setMatrixAt(o.count++,m4);o.instanceMatrix.needsUpdate=true}}
 function pave(){buildShrine();cafeBuild();const p=[],n=[],u=[],ix=[],A=6;for(const way of[road,lane]){const o0=p.length/3;way.forEach((c,i)=>{const a=way[Math.max(0,i-1)],b=way[Math.min(way.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1,tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;for(let k=0;k<=A;k++){const o=(k/A-.5)*.82,x=c.x-tz*o,z=c.z+tx*o;p.push(x,outer(x,z)+.03,z);n.push(0,1,0);u.push(k/A,i*.2)}});
   for(let i=0;i<way.length-1;i++)for(let k=0;k<A;k++){const a=o0+i*(A+1)+k,b=a+1,c=a+A+1,d=c+1;ix.push(a,b,c,b,d,c)}}roadG.setAttribute('position',new THREE.Float32BufferAttribute(p,3));roadG.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));roadG.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));roadG.setIndex(ix);if(p.length)roadG.computeVertexNormals();roadMesh.visible=p.length>0;roadMesh.material.color.copy(CFG.pal.dirt)}
-let fallZ=9;
+let fallZ=9;const LV=new Float32Array(GN*GN);
 function build(){const PAL=CFG.pal,fl=world==='flower';findRoad();
   const mean=(z,l)=>{let s=0,c=0;for(let x=0;x<N;x++)if(W[at(x,z)]){s+=H[at(x,z)]*S-.13;c++}return c?s/c:l};lvN=mean(0,.37);lvS=mean(N-1,.37);cafe=null;lane=[];laneDry=[];cdoor=-1;laneL=0;hillTop();if(cafeOn)cafeSite();shrinePath();if(cafeOn)cafeLane();
   for(let i=0;i<NN;i++){const x=i%N,z=i/N|0;let s=0,c=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=clamp(x+a,0,N-1),Z=clamp(z+b,0,N-1),k=a||b?(a&&b?1:2):4;s+=H[at(X,Z)]*S*k;c+=k}G[i]=s/c}
-  const wp=[],wa=[],wi=[];for(let n=0;n<GN*GN;n++){const x=LP[n*3],z=LP[n*3+2],y=field(x,z);HS[n]=LP[n*3+1]=y;info[n*3]=F.wat;info[n*3+1]=F.path;info[n*3+2]=F.soil;wp.push(x,F.sur,z);wa.push(F.sur-y,0)}
+  shores();const wp=[],wa=[],wi=[];for(let n=0;n<GN*GN;n++){const x=LP[n*3],z=LP[n*3+2],y=field(x,z);HS[n]=LP[n*3+1]=y;info[n*3]=F.wat;info[n*3+1]=F.path;info[n*3+2]=F.soil;wp.push(x,F.sur,z);wa.push(F.sur-y,0);LV[n]=F.lev}
   for(let q=0;q<RINGS;q++)for(let k=0;k<EDGE;k++){const n=(GN*GN+q*EDGE+k)*3,[a,b]=ring[k];if(!CFG.air){LP[n]=a*ringS[q];LP[n+2]=b*ringS[q];continue}const e=edgeS[k]*.998;if(q<TOP){const t=(q+1)/TOP,v=lerp(9,e,t);LP[n]=a*v;LP[n+2]=b*v}
     else{const t=(q-TOP+1)/(RINGS-TOP),X=a*e,Z=b*e,i=Math.pow(t,1.5)*.999-Math.sin(Math.min(1,t*5)*Math.PI)*.012,x=lerp(X,-3,i),z=lerp(Z,-8,i),m=(vn(X*.55,Z*.55)-.5)*(1-t);LP[n]=x+(X+3)*m*.13;LP[n+2]=z+(Z+8)*m*.13;LP[n+1]=outer(X,Z)-.35-10.5*Math.pow(t,.62)*(.62+.76*fbm(x*.26+3,z*.26))-vn(x*.9,z*.9)*.7*Math.min(1,t*4)}}
   for(let n=GN*GN;n<(CFG.air?GN*GN+TOP*EDGE:total);n++){LP[n*3+1]=outer(LP[n*3],LP[n*3+2]);const d=chan(LP[n*3],LP[n*3+2]);info[n*3]=d<2?.2+(2-d)*.3:0}
-  for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i,b=a+1,c=a+GN,d=c+1;if(Math.min(wp[a*3+1],wp[b*3+1],wp[c*3+1],wp[d*3+1])<-5)continue;const sl=Math.max(Math.abs(wp[a*3+1]-wp[d*3+1]),Math.abs(wp[b*3+1]-wp[c*3+1]))*Q*.6;for(const k of[a,b,c,d])wa[k*2+1]=Math.max(wa[k*2+1],sl);wi.push(a,c,b,b,c,d)}
-  fallZ=9;if(CFG.air){while(fallZ<40&&rim9(rx(fallZ),fallZ)<.995)fallZ+=.05;const o=wp.length/3,A=8,B=44;for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){const u=Math.max(0,(j-14)/(B-14)),z=j<14?lerp(9,fallZ,j/14):fallZ+.1+2.3*Math.pow(u,.42),w=(j<14?4.4:lerp(2.3,3.1,u)),x=rx(Math.min(z,fallZ))+(i/A-.5)*(j<12?4.4:j<14?lerp(4.4,2.3,(j-11)/3):w),y=level(z)-(j<14?0:12.5*Math.pow(u,1.25)),g=j<14?outer(x,z):0;if(j<14){const v=g>VOID&&g<y&&Math.abs(i/A-.5)*4.4>1.15?g-.12:y;wp.push(x,v,z);wa.push(g>VOID?v-g:.2,j>11?.5:0)}else{wp.push(x,y+Math.sin(i*1.7)*.04,z+Math.sin(i*2.3)*.05);wa.push((i===0||i===A?-.02:.3)*(1-u*1.12),1)}}
+  for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i,b=a+1,c=a+GN,d=c+1;if(Math.min(wp[a*3+1],wp[b*3+1],wp[c*3+1],wp[d*3+1])<-5)continue;const sl=Math.max(Math.abs(LV[a]-LV[d]),Math.abs(LV[b]-LV[c]))*Q*.6;for(const k of[a,b,c,d])wa[k*2+1]=Math.max(wa[k*2+1],sl);wi.push(a,c,b,b,c,d)}
+  fallZ=9;if(CFG.air){while(fallZ<40&&rim9(rx(fallZ),fallZ)<.995)fallZ+=.05;const o=wp.length/3,A=8,B=44;for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){const u=Math.max(0,(j-14)/(B-14)),z=j<14?lerp(9,fallZ,j/14):fallZ+.1+2.3*Math.pow(u,.42),w=(j<14?4.4:lerp(2.3,3.1,u)),x=rx(Math.min(z,fallZ))+(i/A-.5)*(j<12?4.4:j<14?lerp(4.4,2.3,(j-11)/3):w),y=level(z)-(j<14?0:12.5*Math.pow(u,1.25)),g=j<14?outer(x,z):0;if(j<14){const v=g>VOID&&g<y&&Math.abs(i/A-.5)*4.4>1.7?g-.12:y;wp.push(x,v,z);wa.push(g>VOID?v-g:.2,j>11?.5:0)}else{wp.push(x,y+Math.sin(i*1.7)*.04,z+Math.sin(i*2.3)*.05);wa.push((i===0||i===A?-.02:.3)*(1-u*1.12),1)}}
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=o+j*(A+1)+i,b=a+1,c=a+A+1,d=c+1;wi.push(a,c,b,b,c,d)}
     /* 高處浮島落下的瀑布 */
     const o2=wp.length/3,Y0=12.84,Y1=level(-22)-.02;for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){const u=Math.max(0,(j-5)/(B-5)),w=lerp(1.75,2.5,u),x=rx(POOL)+(i/A-.5)*w,z=(j<5?lerp(-24.6,-23.5,j/5):-23.5+1.15*Math.pow(u,.45)),y=j<5?Y0:lerp(Y0,Y1,Math.pow(u,1.25));wp.push(x,y+(j>4?Math.sin(i*1.7)*.03:0),z+(j>4?Math.sin(i*2.3)*.05:0));wa.push(i===0||i===A?-.02:.3,j<3?.3:1)}
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=o2+j*(A+1)+i,b=a+1,c=a+A+1,d=c+1;wi.push(a,c,b,b,c,d,a,b,c,b,d,c)}}
-  for(const sg of CFG.air?[-1]:[-1,1]){const o=wp.length/3,A=12,B=70;for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){const z=sg*(9+(CFG.air?16:70)*Math.pow(j/B,1.5)),wd=4.4+(CFG.air?2.6*ss(1-Math.abs(z-POOL)/3.4):0),x=rx(z)+(i/A-.5)*wd,y=level(z);const g=outer(x,z),v=Math.abs(i/A-.5)*4.4>1.15&&g<y&&!(CFG.air&&z<-18)?g-.12:y;wp.push(x,v,z);wa.push(v-g,0)}
+  for(const sg of CFG.air?[-1]:[-1,1]){const o=wp.length/3,A=24,B=90;for(let j=0;j<=B;j++)for(let i=0;i<=A;i++){const z=sg*(9+(CFG.air?16:70)*Math.pow(j/B,1.5)),wd=4.4+(CFG.air?2.6*ss(1-Math.abs(z-POOL)/3.4):0),x=rx(z)+(i/A-.5)*wd,y=level(z);const g=outer(x,z),v=Math.abs(i/A-.5)*4.4>1.75&&g<y&&!(CFG.air&&z<-18)?g-.12:y;wp.push(x,v,z);wa.push(v-g,0)}
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=o+j*(A+1)+i,b=a+1,c=a+A+1,d=c+1;sg>0?wi.push(a,c,b,b,c,d):wi.push(a,b,c,b,d,c)}}
   waterG.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));waterG.setAttribute('w',new THREE.Float32BufferAttribute(wa,2));waterG.setIndex(wi);
   landG.attributes.position.needsUpdate=true;landG.computeVertexNormals();const nr=landG.attributes.normal.array;
